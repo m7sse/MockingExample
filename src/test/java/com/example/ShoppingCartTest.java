@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class ShoppingCartTest {
 
@@ -50,10 +51,34 @@ public class ShoppingCartTest {
         cart.addItem("item1", 100.0);
         cart.addItem("item2", 50.0);
 
-        cart.applyDiscount(0.1); // 10% rabatt
+        cart.applyDiscount(0.1);
 
         double totalPrice = cart.calculateTotalPrice();
 
-        assertThat(totalPrice).isEqualTo(135.0); // 100*0.9 + 50*0.9 = 90 + 45 = 135
+        assertThat(totalPrice).isEqualTo(135.0);
+    }
+
+    @Test
+    void shouldThrowExceptionForInvalidItem() {
+        assertThatThrownBy(() -> cart.addItem(null, 10.0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid item name or price");
+
+        assertThatThrownBy(() -> cart.addItem("item1", -5.0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid item name or price");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenUpdatingInvalidQuantity() {
+        cart.addItem("item1", 10.0);
+
+        assertThatThrownBy(() -> cart.updateQuantity("item1", -1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Quantity cannot be negative");
+
+        assertThatThrownBy(() -> cart.updateQuantity("itemX", 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Item not in cart");
     }
 }
