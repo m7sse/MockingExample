@@ -36,4 +36,12 @@ public class ShoppingCartTest {
 
         assertThat(totalPrice).isEqualTo(25.0);
     }
+
+    @Test
+    void shouldUpdateItemQuantity() {
+        cart.addItem("item1", 10.0);
+        cart.updateQuantity("item1", 5);
+
+        assertThat(cart.getItems().get("item1").getQuantity()).isEqualTo(5);
+    }
 }

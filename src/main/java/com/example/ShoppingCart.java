@@ -21,6 +21,13 @@ public class ShoppingCart {
                 .sum();
     }
 
+    public void updateQuantity(String itemName, int quantity) {
+        Item item = items.get(itemName);
+        if (item != null) {
+            item.setQuantity(quantity);
+        }
+    }
+
     public Map<String, Item> getItems() {
         return items;
     }
@@ -39,5 +46,6 @@ public class ShoppingCart {
         public String getName() { return name; }
         public double getPrice() { return price; }
         public int getQuantity() { return quantity; }
+        public void setQuantity(int quantity) { this.quantity = quantity; }
     }
 }
