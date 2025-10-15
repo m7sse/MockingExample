@@ -28,6 +28,13 @@ public class ShoppingCart {
         }
     }
 
+    public void applyDiscount(double discountRate) {
+        for (Item item : items.values()) {
+            double discountedPrice = item.getPrice() * (1 - discountRate);
+            item.setPrice(discountedPrice);
+        }
+    }
+
     public Map<String, Item> getItems() {
         return items;
     }
@@ -46,6 +53,8 @@ public class ShoppingCart {
         public String getName() { return name; }
         public double getPrice() { return price; }
         public int getQuantity() { return quantity; }
+
         public void setQuantity(int quantity) { this.quantity = quantity; }
+        public void setPrice(double price) { this.price = price; }
     }
 }

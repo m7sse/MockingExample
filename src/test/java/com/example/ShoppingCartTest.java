@@ -44,4 +44,16 @@ public class ShoppingCartTest {
 
         assertThat(cart.getItems().get("item1").getQuantity()).isEqualTo(5);
     }
+
+    @Test
+    void shouldApplyDiscountCorrectly() {
+        cart.addItem("item1", 100.0);
+        cart.addItem("item2", 50.0);
+
+        cart.applyDiscount(0.1); // 10% rabatt
+
+        double totalPrice = cart.calculateTotalPrice();
+
+        assertThat(totalPrice).isEqualTo(135.0); // 100*0.9 + 50*0.9 = 90 + 45 = 135
+    }
 }
