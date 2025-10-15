@@ -1,3 +1,5 @@
+package com.example;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -16,5 +18,22 @@ public class ShoppingCartTest {
     void shouldAddItemToCart() {
         cart.addItem("item1", 10.0);
         assertThat(cart.getItems()).containsKey("item1");
+    }
+
+    @Test
+    void shouldRemoveItemFromCart() {
+        cart.addItem("item1", 10.0);
+        cart.removeItem("item1");
+        assertThat(cart.getItems()).doesNotContainKey("item1");
+    }
+
+    @Test
+    void shouldCalculateTotalPrice() {
+        cart.addItem("item1", 10.0);
+        cart.addItem("item2", 15.0);
+
+        double totalPrice = cart.calculateTotalPrice();
+
+        assertThat(totalPrice).isEqualTo(25.0);
     }
 }

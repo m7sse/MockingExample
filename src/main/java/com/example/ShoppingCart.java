@@ -11,6 +11,16 @@ public class ShoppingCart {
         items.put(itemName, new Item(itemName, itemPrice, 1));
     }
 
+    public void removeItem(String itemName) {
+        items.remove(itemName);
+    }
+
+    public double calculateTotalPrice() {
+        return items.values().stream()
+                .mapToDouble(item -> item.getPrice() * item.getQuantity())
+                .sum();
+    }
+
     public Map<String, Item> getItems() {
         return items;
     }
