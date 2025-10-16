@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -30,7 +31,7 @@ class BookingSystemTest {
         LocalDateTime endTime = startTime.plusHours(1);
 
         Room room = mock(Room.class);
-        when(roomRepo.findById(roomId)).thenReturn(java.util.Optional.of(room));
+        when(roomRepo.findById(roomId)).thenReturn(Optional.of(room));
         when(room.isAvailable(startTime, endTime)).thenReturn(true);
         when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
 
@@ -40,5 +41,24 @@ class BookingSystemTest {
         verify(room).addBooking(any(Booking.class));
         verify(roomRepo).save(room);
         verify(notifier).sendBookingConfirmation(any(Booking.class));
+    }
+
+    @Test
+    void shouldFailBookingWhenRoomIsNotAvailable() throws NotificationException {
+        String roomId = "room1";
+        LocalDateTime startTime = LocalDateTime.now().plusHours(1);
+        LocalDateTime endTime = startTime.plusHours(1);
+
+        Room room = mock(Room.class);
+        when(roomRepo.findById(roomId)).thenReturn(Optional.of(room));
+        when(room.isAvailable(startTime, endTime)).thenReturn(false);
+        when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
+
+        boolean isBooked = systemUnderTest.bookRoom(roomId, startTime, endTime);
+
+        assertThat(isBooked).isFalse();
+        verify(room, never()).addBooking(any(Booking.class));
+        verify(roomRepo, never()).save(any(Room.class));
+        verify(notifier, never()).sendBookingConfirmation(any(Booking.class));
     }
 }
