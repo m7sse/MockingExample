@@ -2,6 +2,7 @@ package com.example;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.List;
 
 public class BookingSystem {
 
@@ -43,4 +44,27 @@ public class BookingSystem {
         return true;
     }
 
+    public boolean cancelBooking(String bookingId) throws NotificationException {
+        if (bookingId == null) {
+            throw new IllegalArgumentException();
+        }
+
+        List<Room> rooms = roomRepo.findAll();
+        for (Room room : rooms) {
+            if (room.hasBooking(bookingId)) {
+                Booking booking = room.getBooking(bookingId);
+                LocalDateTime now = timeProvider.getCurrentTime();
+                if (booking.getStartTime().isBefore(now)) {
+                    throw new IllegalStateException("Kan inte avboka påbörjad eller avslutad bokning");
+                }
+
+                room.removeBooking(bookingId);
+                roomRepo.save(room);
+                notifier.sendCancellationConfirmation(booking);
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
