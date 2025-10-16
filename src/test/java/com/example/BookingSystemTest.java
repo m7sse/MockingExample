@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class BookingSystemTest {
@@ -60,5 +61,25 @@ class BookingSystemTest {
         verify(room, never()).addBooking(any(Booking.class));
         verify(roomRepo, never()).save(any(Room.class));
         verify(notifier, never()).sendBookingConfirmation(any(Booking.class));
+    }
+
+    @Test
+    void shouldThrowExceptionForInvalidBookingArguments() {
+        LocalDateTime now = LocalDateTime.now();
+
+        assertThatThrownBy(() ->
+                systemUnderTest.bookRoom("room1", null, now.plusHours(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Bokning kräver giltiga start- och sluttider samt rum-id");
+
+        assertThatThrownBy(() ->
+                systemUnderTest.bookRoom("room1", now, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Bokning kräver giltiga start- och sluttider samt rum-id");
+
+        assertThatThrownBy(() ->
+                systemUnderTest.bookRoom(null, now, now.plusHours(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Bokning kräver giltiga start- och sluttider samt rum-id");
     }
 }
