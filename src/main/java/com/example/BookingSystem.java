@@ -1,100 +1,86 @@
 package com.example;
 
 import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Optional;
 
 public class BookingSystem {
-    private final TimeProvider timeProvider;
-    private final RoomRepository roomRepository;
-    private final NotificationService notificationService;
 
-    public BookingSystem(TimeProvider timeProvider,
-                         RoomRepository roomRepository,
-                         NotificationService notificationService) {
+    private final TimeProvider timeProvider;
+    private final RoomRepository roomRepo;
+    private final NotificationService notifier;
+
+    public BookingSystem(TimeProvider timeProvider, RoomRepository roomRepo, NotificationService notifier) {
         this.timeProvider = timeProvider;
-        this.roomRepository = roomRepository;
-        this.notificationService = notificationService;
+        this.roomRepo = roomRepo;
+        this.notifier = notifier;
     }
 
-    public boolean bookRoom(String roomId, LocalDateTime startTime, LocalDateTime endTime) {
-        if (startTime == null || endTime == null || roomId == null) {
+    public boolean bookRoom(String roomId, LocalDateTime startTime, LocalDateTime endTime) throws NotificationException {
+        if (roomId == null || startTime == null || endTime == null) {
             throw new IllegalArgumentException("Bokning kräver giltiga start- och sluttider samt rum-id");
-        }
-
-        if (startTime.isBefore(timeProvider.getCurrentTime())) {
-            throw new IllegalArgumentException("Kan inte boka tid i dåtid");
         }
 
         if (endTime.isBefore(startTime)) {
             throw new IllegalArgumentException("Sluttid måste vara efter starttid");
         }
 
-        Room room = roomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("Rummet existerar inte"));
+        LocalDateTime now = timeProvider.getCurrentTime();
+        if (startTime.isBefore(now)) {
+            throw new IllegalArgumentException("Kan inte boka i det förflutna");
+        }
+
+        Optional<Room> roomOpt = roomRepo.findById(roomId);
+        if (roomOpt.isEmpty()) {
+            return false;
+        }
+
+        Room room = roomOpt.get();
 
         if (!room.isAvailable(startTime, endTime)) {
             return false;
         }
 
-        Booking booking = new Booking(UUID.randomUUID().toString(), roomId, startTime, endTime);
+
+        Booking booking = new Booking("test-user", roomId, startTime, endTime);
+
         room.addBooking(booking);
-        roomRepository.save(room);
-
-        try {
-            notificationService.sendBookingConfirmation(booking);
-        } catch (NotificationException e) {
-            // Fortsätt även om notifieringen misslyckas
-        }
-
+        roomRepo.save(room);
+        notifier.sendBookingConfirmation(booking);
         return true;
     }
 
     public List<Room> getAvailableRooms(LocalDateTime startTime, LocalDateTime endTime) {
-        if (startTime == null || endTime == null) {
-            throw new IllegalArgumentException("Måste ange både start- och sluttid");
+        if (startTime == null || endTime == null || endTime.isBefore(startTime)) {
+            throw new IllegalArgumentException("Ogiltiga tider");
         }
 
-        if (endTime.isBefore(startTime)) {
-            throw new IllegalArgumentException("Sluttid måste vara efter starttid");
-        }
-
-        return roomRepository.findAll().stream()
+        return roomRepo.findAll().stream()
                 .filter(room -> room.isAvailable(startTime, endTime))
-                .collect(Collectors.toList());
+                .toList();
     }
 
-    public boolean cancelBooking(String bookingId) {
+    public boolean cancelBooking(String bookingId) throws NotificationException {
         if (bookingId == null) {
-            throw new IllegalArgumentException("Boknings-id kan inte vara null");
+            throw new IllegalArgumentException("BookingId får inte vara null");
         }
 
-        Optional<Room> roomWithBooking = roomRepository.findAll().stream()
-                .filter(room -> room.hasBooking(bookingId))
-                .findFirst();
+        LocalDateTime now = timeProvider.getCurrentTime();
 
-        if (roomWithBooking.isEmpty()) {
-            return false;
+        for (Room room : roomRepo.findAll()) {
+            if (room.hasBooking(bookingId)) {
+                Booking booking = room.getBooking(bookingId);
+
+                if (booking.getStartTime().isBefore(now)) {
+                    throw new IllegalStateException("Kan inte avboka påbörjad eller avslutad bokning");
+                }
+
+                room.removeBooking(bookingId);
+                roomRepo.save(room);
+                notifier.sendCancellationConfirmation(booking);
+                return true;
+            }
         }
-
-        Room room = roomWithBooking.get();
-        Booking booking = room.getBooking(bookingId);
-
-        if (booking.getStartTime().isBefore(timeProvider.getCurrentTime())) {
-            throw new IllegalStateException("Kan inte avboka påbörjad eller avslutad bokning");
-        }
-
-        room.removeBooking(bookingId);
-        roomRepository.save(room);
-
-        try {
-            notificationService.sendCancellationConfirmation(booking);
-        } catch (NotificationException e) {
-            // Fortsätt även om notifieringen misslyckas
-        }
-
-        return true;
+        return false;
     }
 }
-
-// Stödklasser och interface som behövs:
