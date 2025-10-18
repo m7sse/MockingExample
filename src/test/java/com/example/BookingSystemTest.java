@@ -82,4 +82,51 @@ class BookingSystemTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Bokning kräver giltiga start- och sluttider samt rum-id");
     }
+
+    @Test
+    void shouldNotAllowBookingInThePast() {
+        String roomId = "room1";
+        LocalDateTime pastStartTime = LocalDateTime.now().minusHours(1);
+        LocalDateTime endTime = pastStartTime.plusHours(1);
+
+        when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
+
+        assertThatThrownBy(() -> systemUnderTest.bookRoom(roomId, pastStartTime, endTime))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Starttid kan inte vara i det förflutna");
+    }
+
+    @Test
+    void shouldSuccessfullyCancelFutureBooking() throws NotificationException {
+        String bookingId = "booking1";
+        LocalDateTime futureStart = LocalDateTime.now().plusHours(2);
+        Booking booking = mock(Booking.class);
+        Room room = mock(Room.class);
+
+        when(room.hasBooking(bookingId)).thenReturn(true);
+        when(room.getBooking(bookingId)).thenReturn(booking);
+        when(booking.getStartTime()).thenReturn(futureStart);
+        when(roomRepo.findAll()).thenReturn(java.util.List.of(room));
+        when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
+
+        boolean cancelled = systemUnderTest.cancelBooking(bookingId);
+
+        assertThat(cancelled).isTrue();
+        verify(room).removeBooking(bookingId);
+        verify(roomRepo).save(room);
+        verify(notifier).sendCancellationConfirmation(booking);
+    }
+
+    @Test
+    void shouldNotAllowBookingExactlyAtCurrentTime() {
+        String roomId = "room1";
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime endTime = now.plusHours(1);
+
+        when(timeProvider.getCurrentTime()).thenReturn(now);
+
+        assertThatThrownBy(() -> systemUnderTest.bookRoom(roomId, now, endTime))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Starttid kan inte vara i det förflutna");
+    }
 }
