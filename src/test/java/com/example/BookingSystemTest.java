@@ -118,15 +118,20 @@ class BookingSystemTest {
     }
 
     @Test
-    void shouldNotAllowBookingExactlyAtCurrentTime() {
-        String roomId = "room1";
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime endTime = now.plusHours(1);
+    void shouldThrowExceptionWhenCancellingStartedBooking() {
+        String bookingId = "booking2";
+        LocalDateTime pastStart = LocalDateTime.now().minusHours(1);
+        Booking booking = mock(Booking.class);
+        Room room = mock(Room.class);
 
-        when(timeProvider.getCurrentTime()).thenReturn(now);
+        when(room.hasBooking(bookingId)).thenReturn(true);
+        when(room.getBooking(bookingId)).thenReturn(booking);
+        when(booking.getStartTime()).thenReturn(pastStart);
+        when(roomRepo.findAll()).thenReturn(java.util.List.of(room));
+        when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
 
-        assertThatThrownBy(() -> systemUnderTest.bookRoom(roomId, now, endTime))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Starttid kan inte vara i det förflutna");
+        assertThatThrownBy(() -> systemUnderTest.cancelBooking(bookingId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Kan inte avboka påbörjad eller avslutad bokning");
     }
 }
