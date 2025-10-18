@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +98,19 @@ class BookingSystemTest {
     }
 
     @Test
+    void shouldThrowExceptionWhenEndTimeBeforeStartTime() {
+        String roomId = "room1";
+        LocalDateTime startTime = LocalDateTime.now().plusHours(2);
+        LocalDateTime endTime = startTime.minusHours(1);
+
+        when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
+
+        assertThatThrownBy(() -> systemUnderTest.bookRoom(roomId, startTime, endTime))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sluttid måste vara efter starttid");
+    }
+
+    @Test
     void shouldSuccessfullyCancelFutureBooking() throws NotificationException {
         String bookingId = "booking1";
         LocalDateTime futureStart = LocalDateTime.now().plusHours(2);
@@ -106,7 +120,7 @@ class BookingSystemTest {
         when(room.hasBooking(bookingId)).thenReturn(true);
         when(room.getBooking(bookingId)).thenReturn(booking);
         when(booking.getStartTime()).thenReturn(futureStart);
-        when(roomRepo.findAll()).thenReturn(java.util.List.of(room));
+        when(roomRepo.findAll()).thenReturn(List.of(room));
         when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
 
         boolean cancelled = systemUnderTest.cancelBooking(bookingId);
@@ -118,8 +132,8 @@ class BookingSystemTest {
     }
 
     @Test
-    void shouldThrowExceptionWhenCancellingStartedBooking() {
-        String bookingId = "booking2";
+    void shouldFailToCancelStartedBooking() {
+        String bookingId = "booking1";
         LocalDateTime pastStart = LocalDateTime.now().minusHours(1);
         Booking booking = mock(Booking.class);
         Room room = mock(Room.class);
@@ -127,11 +141,27 @@ class BookingSystemTest {
         when(room.hasBooking(bookingId)).thenReturn(true);
         when(room.getBooking(bookingId)).thenReturn(booking);
         when(booking.getStartTime()).thenReturn(pastStart);
-        when(roomRepo.findAll()).thenReturn(java.util.List.of(room));
+        when(roomRepo.findAll()).thenReturn(List.of(room));
         when(timeProvider.getCurrentTime()).thenReturn(LocalDateTime.now());
 
         assertThatThrownBy(() -> systemUnderTest.cancelBooking(bookingId))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Kan inte avboka påbörjad eller avslutad bokning");
+    }
+
+    @Test
+    void shouldReturnFalseWhenCancelNonExistentBooking() throws NotificationException {
+        String bookingId = "nonExistent";
+        when(roomRepo.findAll()).thenReturn(List.of());
+
+        boolean cancelled = systemUnderTest.cancelBooking(bookingId);
+        assertThat(cancelled).isFalse();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenCancelNullBookingId() {
+        when(roomRepo.findAll()).thenReturn(List.of());
+        assertThatThrownBy(() -> systemUnderTest.cancelBooking(null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
